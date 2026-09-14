@@ -27,18 +27,55 @@ namespace ContosoShopEasy.Services
             return _productRepository.GetProductsByCategory(categoryId);
         }
 
-        // Vulnerable search method - SQL injection risk
+        // Secure search method - implements proper input validation
         public List<Product> SearchProducts(string searchTerm)
         {
-            // This simulates a SQL injection vulnerability by directly using user input
-            // In the education context, this would be flagged as a security issue
-            Console.WriteLine($"[DEBUG] Executing search query with term: '{searchTerm}'");
+            // Step 1: Validate input length to prevent DoS attacks
+            if (string.IsNullOrEmpty(searchTerm) || searchTerm.Length > 255)
+            {
+                Console.WriteLine("[INFO] Search query validation failed - invalid length");
+                return new List<Product>();
+            }
+
+            // Step 2: Sanitize input - only allow alphanumeric characters, spaces, and safe punctuation
+            string sanitizedTerm = SanitizeSearchInput(searchTerm);
             
-            // Simulate SQL injection vulnerability by logging dangerous query
-            string simulatedQuery = $"SELECT * FROM Products WHERE Name LIKE '%{searchTerm}%' OR Description LIKE '%{searchTerm}%'";
-            Console.WriteLine($"[DEBUG] SQL Query: {simulatedQuery}");
+            if (string.IsNullOrEmpty(sanitizedTerm))
+            {
+                Console.WriteLine("[WARNING] Search term rejected - contains invalid characters");
+                return new List<Product>();
+            }
+
+            // Step 3: Log safe information only (no actual search terms in logs)
+            Console.WriteLine($"[INFO] Executing secure search (term length: {sanitizedTerm.Length})");
             
-            return _productRepository.SearchProducts(searchTerm);
+            // Step 4: Pass sanitized input to repository
+            return _productRepository.SearchProducts(sanitizedTerm);
+        }
+
+        // Helper method to sanitize search input - allows only safe characters
+        private string SanitizeSearchInput(string input)
+        {
+            if (string.IsNullOrEmpty(input))
+                return string.Empty;
+
+            // Remove dangerous characters that could be used for SQL injection
+            // Only allow: alphanumeric, spaces, hyphens, and ampersands
+            var allowedChars = new System.Collections.Generic.HashSet<char>
+            {
+                ' ', '-', '&', '.', '(', ')'
+            };
+
+            var sanitized = new System.Text.StringBuilder();
+            foreach (char c in input)
+            {
+                if (char.IsLetterOrDigit(c) || allowedChars.Contains(c))
+                {
+                    sanitized.Append(c);
+                }
+            }
+
+            return sanitized.ToString().Trim();
         }
 
         public List<Product> GetTopRatedProducts(int count = 10)
